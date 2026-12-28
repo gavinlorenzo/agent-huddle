@@ -80,3 +80,5 @@ Use one worktree for each agent. Agents that share a worktree count as one.
 npm install
 npm test
 ```
+
+`npm test` also rebuilds `dist`. Commit it with your change: people install straight from this repository, without a build step.
