@@ -6,6 +6,7 @@ import { TOOLS } from "./hook.js";
 import { findRepo, git, isOff, MARKER, requireRepo, SELF, tryGit, UserError } from "./repo.js";
 import { checkIn, developerName } from "./store.js";
 import { sync } from "./sync.js";
+import { LISTEN_SECONDS } from "./watch.js";
 const START = "<!-- huddle:start -->";
 const END = "<!-- huddle:end -->";
 const KINDS = ["plans", "decisions", "status"];
@@ -42,18 +43,31 @@ const EVENTS = {
     cursor: ["sessionStart", "postToolUse", "stop"],
 };
 const isJson = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-const isOurs = (entry) => /(?:cli\.js|huddle(?:\.exe)?)\\?" hook (claude|codex|gemini|cursor)/.test(JSON.stringify(entry));
+const isOurs = (entry) => /(?:cli\.js|huddle(?:\.exe)?)\\?" (?:hook|watch) (claude|codex|gemini|cursor)/.test(JSON.stringify(entry));
 /** Hooks start Rokit's link to huddle, not one version of it: Codex asks again to trust a hook whose command changed. */
 function program() {
     const link = join(homedir(), ".rokit", "bin", "huddle.exe");
     const own = SELF[1] ?? SELF[0];
     return (own.includes("tool-storage") && existsSync(link) ? link : own).replaceAll("\\", "/");
 }
-function hookEntry(tool) {
-    const command = `${SELF.length > 1 ? "node " : ""}"${program()}" hook ${tool}`;
+/** On Windows, Claude Code runs hooks in Git Bash and the other tools use PowerShell, which needs & before a quoted path. */
+export function startCommand(tool, windows, script, path) {
+    if (script)
+        return `node "${path}"`;
+    return `${windows && tool !== "claude" ? "& " : ""}"${path}"`;
+}
+function hookEntries(tool, event) {
+    const start = startCommand(tool, process.platform === "win32", SELF.length > 1, program());
+    const command = `${start} hook ${tool}`;
     // Gemini counts in milliseconds, the others in seconds.
     const timeout = tool === "gemini" ? 40000 : 40;
-    return tool === "cursor" ? { command, timeout } : { hooks: [{ type: "command", command, timeout, ...(tool === "gemini" ? { name: "huddle" } : {}) }] };
+    if (tool === "cursor")
+        return [{ command, timeout }];
+    const entries = [{ hooks: [{ type: "command", command, timeout, ...(tool === "gemini" ? { name: "huddle" } : {}) }] }];
+    if (event === "Stop" && tool !== "gemini") {
+        entries.push({ hooks: [{ type: "command", command: `${start} watch ${tool}`, timeout: LISTEN_SECONDS, [tool === "claude" ? "asyncRewake" : "async"]: true }] });
+    }
+    return entries;
 }
 /** Adds or removes huddle's hooks and leaves every other setting as it is. */
 export function withHooks(tool, settings, install) {
@@ -61,7 +75,7 @@ export function withHooks(tool, settings, install) {
     for (const event of new Set([...Object.keys(hooks), ...EVENTS[tool]])) {
         const existing = hooks[event];
         const others = Array.isArray(existing) ? existing.filter((entry) => !isOurs(entry)) : [];
-        const entries = install && EVENTS[tool].includes(event) ? [...others, hookEntry(tool)] : others;
+        const entries = install && EVENTS[tool].includes(event) ? [...others, ...hookEntries(tool, event)] : others;
         if (entries.length > 0)
             hooks[event] = entries;
         else if (Array.isArray(existing) && existing.length > 0)

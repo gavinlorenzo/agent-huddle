@@ -148,7 +148,9 @@ export function git(cwd, args, options = {}) {
     });
 }
 /** True after `huddle uninstall`, so that nothing connects it again unasked. */
-export const isOff = (cwd) => tryGit(cwd, ["config", "--global", "huddle.off"]) === "true";
+export const isOff = (cwd) => setting(cwd, "huddle.off") === "true";
+/** One of this computer's huddle settings, or null. */
+export const setting = (cwd, name) => tryGit(cwd, ["config", "--global", name]);
 export function tryGit(cwd, args, options) {
     try {
         return git(cwd, args, options).trim();

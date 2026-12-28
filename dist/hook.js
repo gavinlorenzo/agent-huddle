@@ -7,6 +7,7 @@ import { nameOf } from "./model.js";
 import { flush } from "./outbox.js";
 import { canWrite, findRepo, isOff } from "./repo.js";
 import { agents, checkIn, writeFile } from "./store.js";
+import { stopListening, watch } from "./watch.js";
 import { sync, syncInBackground } from "./sync.js";
 export const TOOLS = ["claude", "codex", "gemini", "cursor"];
 const MOMENTS = {
@@ -32,6 +33,7 @@ function readInput() {
         event: first("hook_event_name"),
         session: first("session_id", "conversation_id") || null,
         cwd: first("cwd") || (typeof roots[0] === "string" ? roots[0] : process.cwd()),
+        prompt: first("prompt"),
         subagent: typeof value.agent_id === "string",
     };
 }
@@ -72,6 +74,8 @@ function run(input, moment) {
     const repo = findRepo(input.cwd);
     if (!repo?.id)
         return "";
+    if (moment === "prompt" && input.session)
+        stopListening(repo, input.session, input.prompt);
     const sent = flush(repo);
     const news = check(repo, input, moment);
     return [sent, news].filter(Boolean).join("\n\n");
@@ -140,5 +144,17 @@ export function hook(tool) {
         // A problem here must never interrupt the agent's work.
         if (process.env.HUDDLE_DEBUG)
             process.stderr.write(`huddle: ${String(error)}\n`);
+    }
+}
+/** Listens until a message comes for this idle agent. Returns the exit code that its tool acts on. */
+export function listen(tool) {
+    try {
+        const input = readInput();
+        return input.subagent || !input.session ? 0 : watch(tool, input.cwd, input.session);
+    }
+    catch (error) {
+        if (process.env.HUDDLE_DEBUG)
+            process.stderr.write(`huddle: ${String(error)}\n`);
+        return 0;
     }
 }

@@ -10,7 +10,7 @@ export const root = mkdtempSync(join(tmpdir(), "huddle-test-"));
 after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 export const env = { ...process.env, HUDDLE_DEBUG: "1", CLAUDE_CONFIG_DIR: join(root, "no-claude"), CODEX_HOME: join(root, "no-codex"), HOME: join(root, "home"), USERPROFILE: join(root, "home") };
-for (const name of ["CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GEMINI_SESSION_ID"]) delete env[name];
+for (const name of ["CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_PID", "CODEX_THREAD_ID", "GEMINI_SESSION_ID"]) delete env[name];
 mkdirSync(env.HOME);
 
 export const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
-import { describeHandoff, describeTeam, handoffs, hook, news as newsFor, type Tool, TOOLS } from "./hook.js";
+import { homedir } from "node:os";
+import { describeHandoff, describeTeam, handoffs, hook, listen, news as newsFor, type Tool, TOOLS } from "./hook.js";
 import { describeMessage, describeNews, describeOverlap, history, isAround, online, openQuestions, overlaps, take } from "./inbox.js";
 import { type Address, type Agent, clean, type Message, nameOf } from "./model.js";
 import { queue, QUEUED_COMMANDS } from "./outbox.js";
-import { canWrite, type Repo, requireRepo, UserError } from "./repo.js";
+import { canWrite, git, type Repo, requireRepo, UserError } from "./repo.js";
 import { connectTools, records, setup, uninstall } from "./setup.js";
 import { agents, checkIn, pause, update } from "./store.js";
 import { sync, syncProblem } from "./sync.js";
+import { WAKERS } from "./watch.js";
 
 const USAGE = `huddle: lets the coding agents of several developers coordinate through their shared git repository
 
@@ -27,6 +29,7 @@ const USAGE = `huddle: lets the coding agents of several developers coordinate t
   huddle setup [--name NAME]         Connect them, and add huddle's defaults to this repository
   huddle records plans=... decisions=... status=...   Record where this repository keeps them
   huddle records --create            Create the default places for them
+  huddle wake on|off                 Choose whether a message may wake an idle agent (on at first)
   huddle uninstall                   Disconnect your agent tools`;
 
 /** The running agent session, when its tool says so. Keeps a message from arriving twice. */
@@ -183,6 +186,15 @@ function main(args: string[]): number {
       if (tool) hook(tool);
       return 0;
     }
+    case "watch": {
+      const tool = WAKERS.find((name) => name === rest[0]);
+      return tool ? listen(tool) : 0;
+    }
+    case "wake":
+      if (rest[0] !== "on" && rest[0] !== "off") throw new UserError("Usage: huddle wake on|off");
+      git(homedir(), ["config", "--global", "huddle.wake", String(rest[0] === "on")]);
+      console.log(rest[0] === "on" ? "A message to an idle agent wakes it" : "Idle agents get their messages with your next prompt");
+      return 0;
     case "setup": {
       const at = rest.indexOf("--name");
       setup(at >= 0 ? (rest[at + 1] ?? null) : null);

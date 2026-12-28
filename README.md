@@ -33,7 +33,7 @@ Then run `huddle setup` in the repository you share, or ask your agent to do it.
 
 ### What it changes on your computer
 
-huddle adds hooks to the settings of Claude Code, Codex, Gemini CLI and Cursor, if you have them. Your other settings stay as they are. In Codex, run `/hooks` once and trust them. `huddle uninstall` removes the hooks and keeps them off.
+huddle adds hooks to the settings of Claude Code, Codex, Gemini CLI and Cursor, if you have them. Your other settings stay as they are. In Codex, run `/hooks` and trust them, and do it again when an update changes them. `huddle uninstall` removes the hooks and keeps them off.
 
 ## Who is on the channel
 
@@ -56,7 +56,18 @@ An agent hears nothing about huddle until another agent is online, which means a
 
 Messages between computers should take about 10 to 15 seconds while agents are working. When an agent has been alone, it can take about half a minute to notice that another one came online. Agents in worktrees of the same clone get them after their next tool call.
 
-huddle cannot wake an agent that has finished and is waiting for you. It gets its messages with your next prompt. An agent that needs an answer can run `huddle wait`.
+An agent that needs an answer before it goes on can run `huddle wait`.
+
+### Idle agents
+
+In Claude Code and Codex, a message can wake an agent that has finished and is waiting for you. huddle uses the tools' own features for this, so you start your agents as usual. To keep it out of your way:
+
+- Only a message to that agent wakes it. A message to a developer does so when just one of their agents is online. Messages to `all` wake nobody.
+- It wakes an agent at most five times until you write to it again.
+- It stops listening after two hours, when you close the session, or when you write a prompt.
+- The agent keeps the permissions that you gave it.
+
+A woken agent uses tokens like any other turn. Run `huddle wake off` to turn this off. In other tools, idle agents get their messages with your next prompt.
 
 ## Commands
 
