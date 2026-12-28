@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
-import { describeHandoff, describeTeam, handoffs, hook, TOOLS } from "./hook.js";
-import { describeMessage, describeNews, describeOverlap, history, isAround, openQuestions, overlaps, take } from "./inbox.js";
+import { describeHandoff, describeTeam, handoffs, hook, news as newsFor, TOOLS } from "./hook.js";
+import { describeMessage, describeNews, describeOverlap, history, isAround, online, openQuestions, overlaps, take } from "./inbox.js";
 import { clean, nameOf } from "./model.js";
 import { queue, QUEUED_COMMANDS } from "./outbox.js";
 import { canWrite, requireRepo, UserError } from "./repo.js";
-import { records, setup, uninstall } from "./setup.js";
+import { connectTools, records, setup, uninstall } from "./setup.js";
 import { agents, checkIn, pause, update } from "./store.js";
 import { sync, syncProblem } from "./sync.js";
 const USAGE = `huddle: lets the coding agents of several developers coordinate through their shared git repository
 
   huddle status                      Who is working on what
   huddle on "TASK"                   Say what you are working on
-  huddle tell WHO "TEXT"             Send a message. WHO is a developer, an agent (name/branch) or all
+  huddle tell WHO "TEXT"             Send a message to someone who is online. WHO is a developer, an agent (name/branch) or all
   huddle ask WHO "TEXT"              Ask a question that stays open until it is answered
   huddle answer ID "TEXT"            Answer a question
   huddle claim "THING"               Take something that git cannot merge
@@ -22,7 +22,8 @@ const USAGE = `huddle: lets the coding agents of several developers coordinate t
   huddle handoff "TEXT"              Leave a note for whoever continues this branch
   huddle leave                       Say that you are finished here
 
-  huddle setup [--name NAME]         Use huddle in this repository, and connect your agent tools
+  huddle connect                     Connect the agent tools on this computer (devflow setup does this)
+  huddle setup [--name NAME]         Connect them, and add huddle's defaults to this repository
   huddle records plans=... decisions=... status=...   Record where this repository keeps them
   huddle records --create            Create the default places for them
   huddle uninstall                   Disconnect your agent tools`;
@@ -54,6 +55,17 @@ function resolve(repo, who) {
     if (!later)
         throw new UserError(`Nobody here is called ${who}. ${names.length > 0 ? `Known: ${names.join(", ")}` : "Nobody has used huddle in this repository yet"}`);
     return later;
+}
+/** A message is for someone who is there. Things that can wait have their own commands. */
+function requireOnline(repo, to) {
+    const present = () => online(agents(repo), repo.id).filter((agent) => to.kind === "all" || (to.kind === "agent" ? agent.id === to.id : agent.developer === to.developer));
+    if (present().length > 0)
+        return;
+    sync(repo);
+    if (present().length > 0)
+        return;
+    const who = to.kind === "all" ? "Nobody else is" : `${describeAddress(to)} is not`;
+    throw new UserError(`${who} online, so nothing was sent. If it can wait, use huddle ask for a question that stays open, or huddle handoff for whoever continues this branch`);
 }
 function describeAddress(to) {
     switch (to.kind) {
@@ -133,6 +145,10 @@ function wait(repo, minutes) {
             console.log(describeNews(news));
             return 0;
         }
+        if (online(agents(repo), repo.id).length === 0) {
+            console.log("Nobody else is online");
+            return 3;
+        }
         if (Date.now() >= deadline) {
             console.log("No message yet");
             return 3;
@@ -166,6 +182,15 @@ function main(args) {
         case "setup": {
             const at = rest.indexOf("--name");
             setup(at >= 0 ? (rest[at + 1] ?? null) : null);
+            return 0;
+        }
+        case "connect":
+            console.log(connectTools().join("\n") || "Found none of Claude Code, Codex, Gemini CLI or Cursor");
+            return 0;
+        case "news": {
+            const text = newsFor(session);
+            if (text)
+                console.log(text);
             return 0;
         }
         case "uninstall":
@@ -206,17 +231,18 @@ function main(args) {
         case "on": {
             const task = requireText(rest, 'huddle on "what you are working on"').replace(/\s*\n\s*/g, " ").slice(0, 300);
             checkIn(repo);
-            const me = update(repo, (agent) => void (agent.task = task));
+            update(repo, (agent) => void (agent.task = task));
             share(repo, `Everyone can see that you are working on: ${task}`);
-            const all = agents(repo);
-            console.log([describeTeam(all, me), ...overlaps(all, me).map(describeOverlap)].join("\n"));
             break;
         }
         case "tell":
         case "ask": {
             const usage = `huddle ${command} <developer, agent or all> "..."`;
             const text = requireText(rest.slice(1), usage);
-            send(repo, { kind: command === "tell" ? "note" : "question", id: newId(), at: Date.now(), to: resolve(repo, rest[0] ?? ""), text });
+            const to = resolve(repo, rest[0] ?? "");
+            if (command === "tell")
+                requireOnline(repo, to);
+            send(repo, { kind: command === "tell" ? "note" : "question", id: newId(), at: Date.now(), to, text });
             break;
         }
         case "answer": {
@@ -258,7 +284,7 @@ function main(args) {
     const all = agents(repo);
     const me = all.get(repo.id);
     // The hook that carries out a queued command delivers messages itself.
-    const news = me && command !== "inbox" && !process.env.HUDDLE_QUEUED ? describeNews(take(repo, all, me, session)) : "";
+    const news = me && command !== "inbox" && !process.env.HUDDLE_QUEUED ? describeNews(take(repo, all, me, session, command === "status" ? "messages" : "everything")) : "";
     if (news)
         console.log(`\n${news}`);
     return 0;

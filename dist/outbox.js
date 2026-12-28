@@ -4,8 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { OUTBOX } from "./repo.js";
+import { OUTBOX, SELF } from "./repo.js";
 export const QUEUED_COMMANDS = ["on", "tell", "ask", "answer", "claim", "release", "handoff", "leave"];
 const isQueued = (value) => QUEUED_COMMANDS.some((command) => command === value);
 export function queue(repo, args) {
@@ -31,7 +30,7 @@ export function flush(repo) {
         rmSync(file, { force: true });
         if (!Array.isArray(args) || !isQueued(args[0]) || !args.every((item) => typeof item === "string"))
             continue;
-        const { stdout, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL("./cli.js", import.meta.url)), ...args], {
+        const { stdout, stderr } = spawnSync(SELF[0], [...SELF.slice(1), ...args], {
             cwd: repo.root, encoding: "utf8", windowsHide: true, timeout: 40000, env: { ...process.env, HUDDLE_QUEUED: "1" },
         });
         results.push(`huddle ${args[0]}: ${(stdout + stderr).trim()}`);

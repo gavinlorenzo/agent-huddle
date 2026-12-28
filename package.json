@@ -1,15 +1,27 @@
 {
   "name": "agent-huddle",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lets the coding agents of several developers coordinate through the git repository they share.",
   "license": "MIT",
   "type": "module",
-  "bin": { "huddle": "dist/cli.js" },
-  "files": ["dist"],
-  "engines": { "node": ">=20" },
+  "bin": {
+    "huddle": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "tsc",
-    "test": "tsc && node --test \"test/*.test.mjs\""
+    "test": "tsc && node --test \"test/*.test.mjs\"",
+    "build:exe": "tsc && node scripts/build-exe.mjs"
   },
-  "devDependencies": { "@types/node": "^20.0.0", "typescript": "^5.6.0" }
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6",
+    "typescript": "^5.6.0"
+  }
 }

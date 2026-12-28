@@ -2,10 +2,10 @@
 // before the agent stops, and hands new messages to the model. It must be quick and never fail loudly.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describeAge, describeMessage, describeNews, isAround, openQuestions, take } from "./inbox.js";
+import { describeAge, describeAgent, describeMessage, describeNews, isAround, isOnline, online, openQuestions, take } from "./inbox.js";
 import { nameOf } from "./model.js";
 import { flush } from "./outbox.js";
-import { findRepo } from "./repo.js";
+import { canWrite, findRepo, isOff } from "./repo.js";
 import { agents, checkIn, writeFile } from "./store.js";
 import { sync, syncInBackground } from "./sync.js";
 export const TOOLS = ["claude", "codex", "gemini", "cursor"];
@@ -22,6 +22,7 @@ const MOMENTS = {
 const CHECK_EVERY = 2;
 const CHECK_IN_EVERY = 30;
 const SYNC_EVERY = 10;
+const SYNC_EVERY_ALONE = 20;
 const HANDOFF_DAYS = 14;
 function readInput() {
     const value = JSON.parse(readFileSync(0, "utf8").replace(/^\uFEFF/, ""));
@@ -42,21 +43,13 @@ function due(repo, name, seconds) {
     writeFile(file, "");
     return true;
 }
-export const USAGE_FOR_AGENTS = `This repository uses huddle, so the agents of different developers can coordinate.
-- huddle on "what you are doing": say it when you start or change task
-- huddle tell <name or all> "...": a short message when something affects others
-- huddle ask <name> "...": a question that stays open until someone answers it
-- huddle claim "...": take something git cannot merge, such as a map, a model or a migration. huddle release "..." when done
-- huddle status: who is working on what
-- huddle wait: wait for the next message
-Messages for you arrive by themselves while you work. Write them only when they help someone, and keep them short.`;
 export function describeTeam(all, me) {
-    const others = [...all.values()].filter((agent) => agent.id !== me.id).sort((a, b) => b.seen - a.seen);
-    const lines = others.filter((agent) => isAround(agent)).map((agent) => {
-        const claims = agent.claims.length > 0 ? ` Claimed: ${agent.claims.map((claim) => claim.what).join(", ")}.` : "";
-        return `- ${nameOf(agent)}, active ${describeAge(agent.seen)}: ${agent.task || "has not said what it is doing"}.${claims}`;
-    });
-    return lines.length > 0 ? `Working here in the last day:\n${lines.join("\n")}` : "Nobody else has worked here in the last day.";
+    const present = online(all, me.id);
+    const away = [...all.values()].filter((agent) => agent.id !== me.id && !isOnline(agent) && isAround(agent, 86400000));
+    return [
+        present.length > 0 ? `Online now:\n${present.map(describeAgent).join("\n")}` : "Nobody else is online.",
+        ...(away.length > 0 ? [`Earlier today:\n${away.map(describeAgent).join("\n")}`] : []),
+    ].join("\n");
 }
 export function handoffs(all, branch) {
     return [...all.values()].filter((agent) => agent.handoff && (branch === null || agent.branch === branch) && Date.now() - agent.handoff.at < HANDOFF_DAYS * 86400000);
@@ -68,8 +61,6 @@ function atStart(repo, me, session) {
     const given = new Set(news.messages.map(({ message }) => message.id));
     const waiting = openQuestions(all, me).filter(({ message }) => !given.has(message.id));
     return [
-        USAGE_FOR_AGENTS,
-        `You are ${nameOf(me)}. ${describeTeam(all, me)}`,
         ...handoffs(all, me.branch).map(describeHandoff),
         waiting.length > 0 ? `Questions that are still open. Answer them, or show them to your developer:\n${waiting.map(describeMessage).join("\n")}` : "",
         describeNews(news),
@@ -85,6 +76,17 @@ function run(input, moment) {
     const news = check(repo, input, moment);
     return [sent, news].filter(Boolean).join("\n\n");
 }
+/** For other tools, such as devflow, that show an agent its news after their own commands. Quick and silent when there is none. */
+export function news(session) {
+    const repo = findRepo(process.cwd());
+    if (!repo?.id || !canWrite(repo) || isOff(repo.root))
+        return "";
+    syncInBackground(repo, SYNC_EVERY);
+    if (due(repo, "check-in", CHECK_IN_EVERY))
+        checkIn(repo);
+    const all = agents(repo);
+    return describeNews(take(repo, all, all.get(repo.id) ?? checkIn(repo), session));
+}
 function check(repo, input, moment) {
     switch (moment) {
         case "start":
@@ -94,7 +96,7 @@ function check(repo, input, moment) {
         case "tool":
             if (!due(repo, "check", CHECK_EVERY))
                 return "";
-            syncInBackground(repo, SYNC_EVERY);
+            syncInBackground(repo, online(agents(repo), repo.id).length > 0 ? SYNC_EVERY : SYNC_EVERY_ALONE);
             break;
         case "prompt":
         case "stop":
@@ -106,7 +108,8 @@ function check(repo, input, moment) {
         checkIn(repo);
     const all = agents(repo);
     const self = all.get(repo.id) ?? checkIn(repo);
-    return describeNews(take(repo, all, self, input.session));
+    // An agent that is about to finish goes on only for a message.
+    return describeNews(take(repo, all, self, input.session, moment === "stop" ? "messages" : "everything"));
 }
 function reply(tool, event, moment, text) {
     switch (tool) {

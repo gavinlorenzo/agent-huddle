@@ -2,8 +2,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { git, tryGit } from "./repo.js";
+import { git, SELF, tryGit } from "./repo.js";
 import { agents, IN, OUT, withLock, writeFile } from "./store.js";
 const KEEP_AGENTS = 30 * 24 * 60 * 60 * 1000;
 const SENT = "refs/huddle/sent/";
@@ -66,7 +65,7 @@ export function syncInBackground(repo, seconds) {
     if (existsSync(file) && Date.now() - statSync(file).mtimeMs < seconds * 1000)
         return;
     writeFile(file, "");
-    spawn(process.execPath, [fileURLToPath(new URL("./cli.js", import.meta.url)), "sync"], {
+    spawn(SELF[0], [...SELF.slice(1), "sync"], {
         cwd: repo.root,
         detached: true,
         stdio: "ignore",
