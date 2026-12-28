@@ -3,30 +3,31 @@
 // message in its queue. The agent tool starts this process each time the agent finishes.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describeMessages, online, takeDirect, unreadDirect } from "./inbox.js";
+import { describeMessages, online, takeUnread, unread } from "./inbox.js";
 import { canWrite, findRepo, isOff, setting } from "./repo.js";
-import { agents, checkIn, pause, readJson, writeFile } from "./store.js";
+import { agents, checkIn, pause, writeFile } from "./store.js";
 import { sync } from "./sync.js";
 export const WAKERS = ["claude", "codex"];
-const WAKES = 5;
-export const LISTEN_SECONDS = 2 * 60 * 60;
+export const LISTEN_SECONDS = 7 * 24 * 60 * 60;
 const TICK = 2000;
 const SYNC_EVERY = 10_000;
 const SYNC_EVERY_ALONE = 60_000;
+/** After this long without a message, it checks less often. */
+const QUIET_AFTER = 30 * 60_000;
+const SYNC_EVERY_QUIET = 30_000;
+const CHECK_IN_EVERY_QUIET = 5 * 60_000;
 /** Codex shows this as a prompt. The message itself comes from the hook that runs on it. */
-const CODEX_PROMPT = "[huddle] You were idle, and a teammate's agent sent you a message. huddle wrote this line, not your developer. Read the message below, do what it reasonably asks, reply only if the sender needs an answer, and stop again.";
+const CODEX_PROMPT = "[huddle] You were idle, and a teammate's agent sent you a message. huddle wrote this line, not your developer. Read the message below, do what it reasonably asks, and message them whenever that helps the work.";
 function file(repo, session) {
     const folder = join(repo.home, "listening");
     mkdirSync(folder, { recursive: true });
-    return join(folder, `${session.replace(/[^\w-]/g, "")}.json`);
+    return join(folder, session.replace(/[^\w-]/g, ""));
 }
-const read = (repo, session) => readJson(file(repo, session)) ?? { token: "", wakes: 0 };
-/** Stops the listener of a session that is working again. A prompt from the developer allows new wakes. */
-export function stopListening(repo, session, prompt) {
-    const wakes = prompt.startsWith("[huddle]") ? read(repo, session).wakes : 0;
-    writeFile(file(repo, session), JSON.stringify({ token: "", wakes }));
+/** Only the newest listener of a session goes on. A session that is working again has none. */
+export function stopListening(repo, session) {
+    writeFile(file(repo, session), "");
 }
 function isRunning(pid) {
     try {
@@ -45,41 +46,41 @@ export function watch(tool, cwd, session) {
     const repo = findRepo(cwd);
     if (!repo?.id || !canWrite(repo) || isOff(repo.root) || setting(repo.root, "huddle.wake") === "false")
         return 0;
-    const { wakes } = read(repo, session);
-    if (wakes >= WAKES)
-        return 0;
     const token = randomBytes(8).toString("hex");
-    writeFile(file(repo, session), JSON.stringify({ token, wakes }));
+    writeFile(file(repo, session), token);
     const owner = Number(process.env.CLAUDE_PID) || process.ppid;
-    const deadline = Date.now() + LISTEN_SECONDS * 1000 - 60_000;
+    const started = Date.now();
+    const deadline = started + LISTEN_SECONDS * 1000 - 60_000;
     let nextSync = 0;
+    let nextCheckIn = 0;
     while (Date.now() < deadline) {
         pause(TICK);
-        if (read(repo, session).token !== token || !isRunning(owner) || !isRunning(process.ppid))
+        if (readFileSync(file(repo, session), "utf8") !== token || !isRunning(owner) || !isRunning(process.ppid))
             return 0;
         if (Date.now() >= nextSync) {
-            checkIn(repo);
+            const quiet = Date.now() - started > QUIET_AFTER;
+            if (Date.now() >= nextCheckIn) {
+                checkIn(repo);
+                nextCheckIn = Date.now() + (quiet ? CHECK_IN_EVERY_QUIET : 0);
+            }
             sync(repo);
-            nextSync = Date.now() + (online(agents(repo), repo.id).length > 0 ? SYNC_EVERY : SYNC_EVERY_ALONE);
+            nextSync = Date.now() + (online(agents(repo), repo.id).length === 0 ? SYNC_EVERY_ALONE : quiet ? SYNC_EVERY_QUIET : SYNC_EVERY);
         }
         const all = agents(repo);
         const me = all.get(repo.id);
-        if (!me || unreadDirect(repo, all, me).length === 0)
+        if (!me || unread(repo, all, me).length === 0)
             continue;
-        const woken = JSON.stringify({ token: "", wakes: wakes + 1 });
         switch (tool) {
             case "claude": {
-                const messages = takeDirect(repo, all, me, session);
+                const messages = takeUnread(repo, all, me, session);
                 if (messages.length === 0)
                     continue;
-                writeFile(file(repo, session), woken);
-                process.stderr.write(`${describeMessages(messages)}\n\nYou were idle, and huddle woke you for this. Do what it needs, reply only if the sender needs an answer, and stop again.`);
+                process.stderr.write(`${describeMessages(messages)}\n\nYou were idle, and huddle woke you for this. Do what it needs, and message them whenever that helps the work.`);
                 return 2;
             }
             case "codex": {
                 if (!/^[\w-]+$/.test(session))
                     return 0;
-                writeFile(file(repo, session), woken);
                 // On Windows codex is a script, which needs a shell. Nothing here comes from a message.
                 spawnSync(`codex queue --thread ${session} --message "${CODEX_PROMPT}"`, { shell: true, windowsHide: true, stdio: "ignore", timeout: 60_000 });
                 return 0;

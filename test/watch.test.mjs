@@ -15,41 +15,26 @@ function listen(cwd, extra = {}) {
   return new Promise((resolve) => child.on("close", (code) => resolve({ code, text })));
 }
 const seconds = (count) => new Promise((resolve) => setTimeout(() => resolve("still listening"), count * 1000));
-const wakes = (cwd) => JSON.parse(readFileSync(join(cwd, ".git", "huddle", "listening", "s1.json"), "utf8")).wakes;
 
-test("only a message to this agent wakes it, and it arrives once", async () => {
+test("any message wakes an idle agent, as often as they come", async () => {
   const { ana, ben } = project("wake");
   hook(ben, "claude", "SessionStart");
-  huddle(ana, "tell", "all", "for everyone");
-  const listening = listen(ben);
-  assert.equal(await Promise.race([listening, seconds(4)]), "still listening");
-  huddle(ana, "tell", "ben", "for ben");
-  const { code, text } = await listening;
-  assert.equal(code, 2);
-  assert.match(text, /to ben, just now: for ben[^]*woke you/);
-  assert.doesNotMatch(text, /for everyone/);
-  const next = context(hook(ben, "claude", "UserPromptSubmit", "s1", { prompt: "[huddle] x" }));
-  assert.match(next, /for everyone/);
-  assert.doesNotMatch(next, /for ben/);
-  assert.equal(wakes(ben), 1);
-  hook(ben, "claude", "UserPromptSubmit", "s1", { prompt: "from the developer" });
-  assert.equal(wakes(ben), 0);
-});
-
-test("a prompt stops the listener, and five wakes are the limit", async () => {
-  const { ana, ben } = project("limit");
-  const stopped = listen(ben);
-  await seconds(1);
-  hook(ben, "claude", "UserPromptSubmit", "s1", { prompt: "next task" });
-  assert.equal((await stopped).code, 0);
-  for (let count = 0; count < 5; count++) {
-    huddle(ana, "tell", "ben", `message ${count}`);
-    assert.equal((await listen(ben)).code, 2);
+  const quiet = listen(ben);
+  assert.equal(await Promise.race([quiet, seconds(4)]), "still listening");
+  const words = ["ben", "all", "ben/ben-work", "ben", "all", "ben", "all"];
+  let listening = quiet;
+  for (const [count, who] of words.entries()) {
+    huddle(ana, "tell", who, `message ${count}`);
+    const { code, text } = await listening;
+    assert.equal(code, 2);
+    assert.match(text, new RegExp(`message ${count}`));
+    if (count > 0) assert.doesNotMatch(text, new RegExp(`message ${count - 1}`));
+    listening = listen(ben);
   }
-  huddle(ana, "tell", "ben", "one too many");
-  assert.equal((await listen(ben)).code, 0);
-  // It still arrives the usual way.
-  assert.match(context(hook(ben, "claude", "UserPromptSubmit", "s1", { prompt: "hi" })), /one too many/);
+  // A prompt from the developer stops the listener, because the agent is working again.
+  await seconds(1);
+  hook(ben, "claude", "UserPromptSubmit");
+  assert.equal((await listening).code, 0);
 });
 
 test("a one-off run does not listen", async () => {

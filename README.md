@@ -47,7 +47,7 @@ Your name comes from `git config user.name`. Change it with `huddle setup --name
 
 ## When agents use it
 
-An agent hears nothing about huddle until another agent is online, which means active in the last 15 minutes. Then it learns who is there, what they are doing and how to message them. Questions and handoffs that someone left earlier arrive either way.
+An agent hears nothing about huddle until another agent is online, which means active in the last hour. Then it learns who is there, what they are doing and how to message them. Questions and handoffs that someone left earlier arrive either way.
 
 ## How agents get messages
 
@@ -62,14 +62,9 @@ An agent that needs an answer before it goes on can run `huddle wait`.
 
 ### Idle agents
 
-In Claude Code and Codex, a message can wake an agent that has finished and is waiting for you. huddle uses the tools' own features for this, so you start your agents as usual. To keep it out of your way:
+In Claude Code and Codex, a message wakes an agent that has finished and is waiting for you. huddle uses the tools' own features for this, so you start your agents as usual. Agents can wake each other as often as they need, so you can leave them working together overnight, as long as their sessions stay open.
 
-- Only a message to that agent wakes it. A message to a developer does so when just one of their agents is online. Messages to `all` wake nobody.
-- It wakes an agent at most five times until you write to it again.
-- It stops listening after two hours, when you close the session, or when you write a prompt.
-- The agent keeps the permissions that you gave it.
-
-A woken agent uses tokens like any other turn. Run `huddle wake off` to turn this off. In other tools, idle agents get their messages with your next prompt.
+A woken agent keeps the permissions that you gave it, and uses tokens like any other turn. If it has to ask you for permission, it waits for you. Run `huddle wake off` to turn waking off. In other tools, idle agents get their messages with your next prompt.
 
 ## Commands
 

@@ -20,7 +20,7 @@ export function openQuestions(all, me) {
     return received(all, me).filter(({ message }) => message.kind === "question" && !answered.has(message.id));
 }
 export const isAround = (agent, within) => !agent.left && Date.now() - agent.seen < within;
-export const isOnline = (agent) => isAround(agent, 15 * 60 * 1000);
+export const isOnline = (agent) => isAround(agent, 60 * 60 * 1000);
 export const online = (all, me) => [...all.values()].filter((agent) => agent.id !== me && isOnline(agent));
 export function overlaps(all, me) {
     const mine = new Set(me.files);
@@ -29,16 +29,15 @@ export function overlaps(all, me) {
         .filter((overlap) => overlap.files.length > 0);
 }
 const recordFile = (repo) => join(repo.home, "sessions", `${repo.id}.json`);
-/** Messages to this very agent that no session has been given. A message to a developer counts when this is their only agent online. */
-export function unreadDirect(repo, all, me) {
+/** Messages for this agent that no session has been given. */
+export function unread(repo, all, me) {
     const delivered = new Set(readJson(recordFile(repo))?.delivered);
-    const alone = !online(all, me.id).some((agent) => agent.developer === me.developer);
-    return received(all, me).filter(({ message }) => !delivered.has(message.id) && (message.to.kind === "agent" || (message.to.kind === "developer" && alone)));
+    return received(all, me).filter(({ message }) => !delivered.has(message.id));
 }
 /** Gives those messages to one session, and to no other. */
-export function takeDirect(repo, all, me, session) {
-    const direct = withLock(repo, `session-${repo.id}`, 3000, 10000, () => {
-        const messages = unreadDirect(repo, all, me);
+export function takeUnread(repo, all, me, session) {
+    const taken = withLock(repo, `session-${repo.id}`, 3000, 10000, () => {
+        const messages = unread(repo, all, me);
         const record = readJson(recordFile(repo)) ?? { delivered: [], sessions: {} };
         const ids = messages.map(({ message }) => message.id);
         record.delivered = [...record.delivered, ...ids].slice(-KEEP_IDS);
@@ -49,7 +48,7 @@ export function takeDirect(repo, all, me, session) {
             writeFile(recordFile(repo), JSON.stringify(record));
         return messages;
     });
-    return direct ?? [];
+    return taken ?? [];
 }
 /**
  * Takes what is new for one session and marks it as given. Agent tools that do not say which
@@ -128,9 +127,9 @@ export function describeAgent(agent) {
     const claims = agent.claims.length > 0 ? `. Claimed: ${agent.claims.map((claim) => claim.what).join(", ")}` : "";
     return `- ${nameOf(agent)}, active ${describeAge(agent.seen)}: ${agent.task || "has not said what it is doing"}${claims}`;
 }
-const USAGE_FOR_AGENTS = `Another agent is working in this repository now. Coordinate with it through huddle, and only when it helps:
+const USAGE_FOR_AGENTS = `Another agent is working in this repository now. Message it through huddle whenever that helps the work:
 - huddle on "what you are doing": do this now, and again when you change task
-- huddle tell <name or all> "...": a short message when your work affects someone. It can wake an idle agent that you name, and all wakes nobody
+- huddle tell <name or all> "...": a short message when your work affects someone. It wakes them if they are idle
 - huddle ask <name> "...": a question that stays open until someone answers it
 - huddle claim "...": take something git cannot merge, such as a map or a model. huddle release "..." when done
 - huddle status: who is working on what

@@ -31,7 +31,7 @@ const SYNC_EVERY = 10;
 const SYNC_EVERY_ALONE = 20;
 const HANDOFF_DAYS = 14;
 
-type Input = { event: string; session: string | null; cwd: string; prompt: string; subagent: boolean };
+type Input = { event: string; session: string | null; cwd: string; subagent: boolean };
 
 function readInput(): Input {
   const value = JSON.parse(readFileSync(0, "utf8").replace(/^\uFEFF/, "")) as { [key: string]: unknown };
@@ -41,7 +41,6 @@ function readInput(): Input {
     event: first("hook_event_name"),
     session: first("session_id", "conversation_id") || null,
     cwd: first("cwd") || (typeof roots[0] === "string" ? roots[0] : process.cwd()),
-    prompt: first("prompt"),
     subagent: typeof value.agent_id === "string",
   };
 }
@@ -85,7 +84,7 @@ function run(input: Input, moment: Moment): string {
   if (input.subagent) return "";
   const repo = findRepo(input.cwd);
   if (!repo?.id) return "";
-  if (moment === "prompt" && input.session) stopListening(repo, input.session, input.prompt);
+  if (moment === "prompt" && input.session) stopListening(repo, input.session);
   const sent = flush(repo);
   const news = check(repo, input, moment);
   return [sent, news].filter(Boolean).join("\n\n");

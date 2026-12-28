@@ -33,7 +33,6 @@ function readInput() {
         event: first("hook_event_name"),
         session: first("session_id", "conversation_id") || null,
         cwd: first("cwd") || (typeof roots[0] === "string" ? roots[0] : process.cwd()),
-        prompt: first("prompt"),
         subagent: typeof value.agent_id === "string",
     };
 }
@@ -75,7 +74,7 @@ function run(input, moment) {
     if (!repo?.id)
         return "";
     if (moment === "prompt" && input.session)
-        stopListening(repo, input.session, input.prompt);
+        stopListening(repo, input.session);
     const sent = flush(repo);
     const news = check(repo, input, moment);
     return [sent, news].filter(Boolean).join("\n\n");

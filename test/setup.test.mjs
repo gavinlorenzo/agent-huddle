@@ -12,11 +12,11 @@ test("damaged or hostile data from the remote is ignored or cleaned", () => {
   const put = (id, message) => git(ana, "push", "-q", "origin", `${git(ana, "commit-tree", tree, "-m", message).trim()}:refs/huddle/${id}`);
   put("aaaaaaaaaaaa", "not json");
   put("bbbbbbbbbbbb", JSON.stringify({ developer: 5, messages: "x" }));
-  put("cccccccccccc", JSON.stringify({ developer: "eve", branch: "b", seen: Date.now(), messages: [null, { kind: "note", id: "1", at: Date.now(), to: { kind: "all" }, text: "\u001b[31mred" + "x".repeat(5000) }] }));
+  put("cccccccccccc", JSON.stringify({ developer: "eve", branch: "b", seen: Date.now(), messages: [null, { kind: "note", id: "1", at: Date.now(), to: { kind: "all" }, text: "\u001b[31mred" + "x".repeat(20000) }] }));
   const { code, out } = huddle(ben, "status");
   assert.equal(code, 0);
   assert.match(out, /eve\/b/);
-  assert.ok(!out.includes("\u001b") && out.length < 4000);
+  assert.ok(!out.includes("\u001b") && out.length < 10000);
 });
 
 

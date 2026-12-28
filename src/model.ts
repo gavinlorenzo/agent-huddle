@@ -27,7 +27,7 @@ export type Agent = {
   revision: number;
 };
 
-export const MAX_TEXT = 2000;
+export const MAX_TEXT = 8000;
 export const MAX_FILES = 300;
 
 export const nameOf = (agent: Agent): string => `${agent.developer}/${agent.branch}`;

@@ -1,5 +1,5 @@
 // What each agent shares. Other people's machines write these, so everything read is checked.
-export const MAX_TEXT = 2000;
+export const MAX_TEXT = 8000;
 export const MAX_FILES = 300;
 export const nameOf = (agent) => `${agent.developer}/${agent.branch}`;
 const isFields = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
