@@ -7,8 +7,8 @@ There is no server and no account. huddle uses the git remote that you already s
 ```
 $ huddle status
 You are ana/shop-prices, working on: Reworking shop prices
-Working here in the last day:
-- ben/crates, active 2 min ago: Building the crate screen. Claimed: Lobby map.
+Online now:
+- ben/crates, active 2 min ago: Building the crate screen. Claimed: Lobby map
 ben/crates is also changing src/shop.ts (working on: Building the crate screen)
 ```
 
