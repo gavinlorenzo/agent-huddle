@@ -17,7 +17,7 @@ ben/crates is also changing src/shop.ts (working on: Building the crate screen)
 You need Node 20 or later and git. Each developer runs this once:
 
 ```
-npm install --global github:gavinlorenzo/agent-huddle
+npm install --global --install-links github:gavinlorenzo/agent-huddle
 ```
 
 Then run this in the repository you share, or ask your agent to do it:

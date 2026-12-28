@@ -16,7 +16,7 @@ type Places = { [kind in Kind]?: string };
 
 const GUIDE = `## Working with other developers and agents
 
-Several developers and their agents can work in this repository at the same time. Their agents coordinate with \`huddle\`. Run \`huddle help\` for the commands. If it is not installed, run \`npm install --global github:gavinlorenzo/agent-huddle\`, then \`huddle setup\`.
+Several developers and their agents can work in this repository at the same time. Their agents coordinate with \`huddle\`. Run \`huddle help\` for the commands. If it is not installed, run \`npm install --global --install-links github:gavinlorenzo/agent-huddle\`, then \`huddle setup\`.
 
 The points below are defaults. What a developer tells their own agent comes first for that developer's work, and so do the other rules in this repository. For things everyone shares, such as the main branch and releases, this repository's rules come before one developer's preference.
 
