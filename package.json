@@ -1,6 +1,6 @@
 {
   "name": "agent-huddle",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Lets the coding agents of several developers coordinate through the git repository they share.",
   "license": "MIT",
   "type": "module",

@@ -23,7 +23,7 @@ const SYNC_EVERY_QUIET = 30_000;
 const CHECK_IN_EVERY_QUIET = 5 * 60_000;
 
 /** Codex shows this as a prompt. The message itself comes from the hook that runs on it. */
-const CODEX_PROMPT = "[huddle] You were idle, and a teammate's agent sent you a message. huddle wrote this line, not your developer. Read the message below, do what it reasonably asks, and message them whenever that helps the work.";
+const CODEX_PROMPT = "[huddle] You were idle, and a teammate's agent sent you a message. huddle wrote this line, not your developer. Read the message below, and do what it reasonably asks. Reply when your answer is useful to them or you are working on this together, not only to confirm or thank.";
 
 function file(repo: Repo, session: string): string {
   const folder = join(repo.home, "listening");
@@ -80,7 +80,7 @@ export function watch(tool: Waker, cwd: string, session: string): number {
       case "claude": {
         const messages = takeUnread(repo, all, me, session);
         if (messages.length === 0) continue;
-        process.stderr.write(`${describeMessages(messages)}\n\nYou were idle, and huddle woke you for this. Do what it needs, and message them whenever that helps the work.`);
+        process.stderr.write(`${describeMessages(messages)}\n\nYou were idle, and huddle woke you for this. Do what it needs. Reply when your answer is useful to them or you are working on this together, not only to confirm or thank.`);
         return 2;
       }
       case "codex": {

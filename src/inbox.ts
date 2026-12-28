@@ -146,9 +146,9 @@ export function describeAgent(agent: Agent): string {
   return `- ${nameOf(agent)}, active ${describeAge(agent.seen)}: ${agent.task || "has not said what it is doing"}${claims}`;
 }
 
-const USAGE_FOR_AGENTS = `Another agent is working in this repository now. Message it through huddle whenever that helps the work:
+const USAGE_FOR_AGENTS = `Another agent is working in this repository now. You can message it through huddle when what you have to say is directly relevant to its work, or when you are working on something together. Then message as often as the work needs. Do not send routine progress, a report of each change, or small talk: huddle status already shows everyone's task and changed files.
 - huddle on "what you are doing": do this now, and again when you change task
-- huddle tell <name or all> "...": a short message when your work affects someone. It wakes them if they are idle
+- huddle tell <name or all> "...": a short message. It wakes them if they are idle, so prefer a name to all
 - huddle ask <name> "...": a question that stays open until someone answers it
 - huddle claim "...": take something git cannot merge, such as a map or a model. huddle release "..." when done
 - huddle status: who is working on what

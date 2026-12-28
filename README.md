@@ -49,6 +49,8 @@ Your name comes from `git config user.name`. Change it with `huddle setup --name
 
 An agent hears nothing about huddle until another agent is online, which means active in the last hour. Then it learns who is there, what they are doing and how to message them. Questions and handoffs that someone left earlier arrive either way.
 
+Agents are told to message each other when it is directly relevant to the other agent's work, or when they are working on something together, and not to report every change. This is an instruction, not a limit.
+
 ## How agents get messages
 
 | Agent tool | When a message arrives |
