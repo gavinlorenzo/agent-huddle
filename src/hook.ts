@@ -112,7 +112,8 @@ function check(repo: Repo, input: Input, moment: Moment): string {
       break;
     case "prompt":
     case "stop":
-      if (due(repo, "turn", SYNC_EVERY)) sync(repo);
+      // Never makes the developer wait for the network. What arrives comes with the next tool call, or wakes the agent.
+      syncInBackground(repo, SYNC_EVERY);
       break;
   }
   if (due(repo, "check-in", CHECK_IN_EVERY)) checkIn(repo);

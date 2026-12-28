@@ -35,7 +35,7 @@ To update with Rokit, run `rokit update --global huddle`, then `rokit install` i
 
 ### What it changes on your computer
 
-huddle adds hooks to the settings of Claude Code, Codex, Gemini CLI and Cursor, if you have them. Your other settings stay as they are. In Codex, run `/hooks` and trust them, and do it again when an update changes them. `huddle uninstall` removes the hooks and keeps them off.
+huddle adds hooks to the settings of Claude Code, Codex, Gemini CLI and Cursor, if you have them. Your other settings stay as they are. The hooks do nothing in folders that do not use huddle. In Codex, run `/hooks` and trust them, and do it again when an update changes them. `huddle uninstall` removes the hooks and keeps them off.
 
 ## Who is on the channel
 

@@ -65,8 +65,13 @@ export function startCommand(tool: Tool, windows: boolean, script: boolean, path
   return `${windows && tool !== "claude" ? "& " : ""}"${path}"`;
 }
 
+/** Ends the hook in the shell, before huddle starts, in folders that do not use it. A linked worktree is left for huddle to check. */
+export const ONLY_WHERE_USED =
+  'd=$PWD; while [ ! -e "$d/.git" ]; do [ -z "$d" ] && exit 0; d=${d%/*}; done; ' +
+  '[ -d "$d/.git" ] && [ ! -e "$d/devflow.json" ] && [ ! -e "$d/.huddle.json" ] && [ ! -e "$d/.git/huddle/on" ] && exit 0; ';
+
 function hookEntries(tool: Tool, event: string): Json[] {
-  const start = startCommand(tool, process.platform === "win32", SELF.length > 1, program());
+  const start = (tool === "claude" ? ONLY_WHERE_USED : "") + startCommand(tool, process.platform === "win32", SELF.length > 1, program());
   const command = `${start} hook ${tool}`;
   // Gemini counts in milliseconds, the others in seconds.
   const timeout = tool === "gemini" ? 40000 : 40;

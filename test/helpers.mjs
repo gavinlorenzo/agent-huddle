@@ -24,7 +24,7 @@ export function huddle(cwd, ...args) {
 export function hook(cwd, tool, event, session = "s1", extra = {}) {
   const home = join(cwd, ".git", "huddle");
   const id = readFileSync(join(cwd, ".git", "huddle-id"), "utf8");
-  for (const name of ["check", "turn", "check-in"]) rmSync(join(home, `${name}-${id}`), { force: true });
+  for (const name of ["check", "check-in"]) rmSync(join(home, `${name}-${id}`), { force: true });
   const input = JSON.stringify({ hook_event_name: event, session_id: session, cwd, ...extra });
   const result = spawnSync(process.execPath, [CLI, "hook", tool], { cwd, env, input, encoding: "utf8" });
   assert.equal(result.stderr, "");

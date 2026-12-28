@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { withHooks } from "../dist/setup.js";
+import { ONLY_WHERE_USED, withHooks } from "../dist/setup.js";
 import { CLI, context, env, git, hook, huddle, project, root } from "./helpers.mjs";
 
 test("damaged or hostile data from the remote is ignored or cleaned", () => {
@@ -63,4 +63,20 @@ test("a sandboxed command waits in the outbox until the hook sends it", async ()
   assert.equal(git(ana, "status", "--porcelain"), "");
   assert.equal(context(hook(ana, "codex", "PostToolUse")), "huddle tell: Sent to ben");
   assert.match(huddle(ben, "status").out, /from the sandbox/);
+});
+
+test("the Claude Code hook starts huddle only where it is used", () => {
+  const starts = (cwd) => spawnSync("bash", ["-c", `${ONLY_WHERE_USED}echo started`], { cwd, encoding: "utf8" }).stdout.trim() === "started";
+  const folder = join(root, "guard");
+  const inside = join(folder, "game", "src", "deep");
+  mkdirSync(inside, { recursive: true });
+  assert.equal(starts(inside), false);
+  git(join(folder, "game"), "init", "-q");
+  assert.equal(starts(inside), false);
+  writeFileSync(join(folder, "game", "devflow.json"), "{}");
+  assert.equal(starts(inside), true);
+  const worktree = join(folder, "worktree");
+  mkdirSync(worktree);
+  writeFileSync(join(worktree, ".git"), "gitdir: elsewhere");
+  assert.equal(starts(worktree), true);
 });
