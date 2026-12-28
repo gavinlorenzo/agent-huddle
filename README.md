@@ -31,6 +31,8 @@ With Node 20 or later on any system, run `npm install --global --install-links g
 
 Then run `huddle setup` in the repository you share, or ask your agent to do it. It adds a short section with sensible defaults to `AGENTS.md`, and asks your agent to record where the repository keeps its plans, decisions and status. Commit `AGENTS.md` and `.huddle.json`. Your teammates only need to install huddle and run `huddle connect`.
 
+To update with Rokit, run `rokit update --global huddle`, then `rokit install` in the `.rokit` folder of your user folder, then `huddle connect`. `devflow setup` does this for you.
+
 ### What it changes on your computer
 
 huddle adds hooks to the settings of Claude Code, Codex, Gemini CLI and Cursor, if you have them. Your other settings stay as they are. In Codex, run `/hooks` and trust them, and do it again when an update changes them. `huddle uninstall` removes the hooks and keeps them off.
