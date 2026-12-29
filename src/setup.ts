@@ -50,7 +50,17 @@ const EVENTS: { [name in Tool]: readonly string[] } = {
 
 type Json = { [key: string]: unknown };
 const isJson = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
-const isOurs = (entry: unknown): boolean => /(?:cli\.js|huddle(?:\.exe)?)\\?" (?:hook|watch) (claude|codex|gemini|cursor)/.test(JSON.stringify(entry));
+const isOurs = (entry: unknown): boolean =>
+  isJson(entry) && typeof entry.command === "string" &&
+  /(?:cli\.js|huddle(?:\.exe)?)" (?:hook|watch) (claude|codex|gemini|cursor)$/.test(entry.command);
+
+function keepOtherHooks(entry: unknown): unknown[] {
+  if (isOurs(entry)) return [];
+  if (!isJson(entry) || !Array.isArray(entry.hooks)) return [entry];
+  const hooks = entry.hooks.filter((hook: unknown) => !isOurs(hook));
+  if (hooks.length === entry.hooks.length) return [entry];
+  return hooks.length > 0 ? [{ ...entry, hooks }] : [];
+}
 
 /** Hooks start Rokit's link to huddle, not one version of it: Codex asks again to trust a hook whose command changed. */
 function program(): string {
@@ -88,7 +98,7 @@ export function withHooks(tool: Tool, settings: Json, install: boolean): Json {
   const hooks: Json = isJson(settings.hooks) ? { ...settings.hooks } : {};
   for (const event of new Set([...Object.keys(hooks), ...EVENTS[tool]])) {
     const existing = hooks[event];
-    const others = Array.isArray(existing) ? existing.filter((entry) => !isOurs(entry)) : [];
+    const others = Array.isArray(existing) ? existing.flatMap(keepOtherHooks) : [];
     const entries = install && EVENTS[tool].includes(event) ? [...others, ...hookEntries(tool, event)] : others;
     if (entries.length > 0) hooks[event] = entries;
     else if (Array.isArray(existing) && existing.length > 0) delete hooks[event];

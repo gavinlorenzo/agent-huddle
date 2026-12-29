@@ -40,6 +40,18 @@ test("connecting keeps other settings, and disconnecting restores them", () => {
   }
 });
 
+test("connecting and disconnecting keep other hooks in a shared matcher", () => {
+  const personal = { type: "command", command: "personal-check" };
+  const huddle = { type: "command", command: 'node "/old/cli.js" hook claude' };
+  const matcher = { matcher: "Bash", hooks: [personal] };
+  const settings = { hooks: { PostToolUse: [{ ...matcher, hooks: [personal, huddle] }] } };
+  const connected = withHooks("claude", settings, true);
+  assert.deepEqual(connected.hooks.PostToolUse[0], matcher);
+  const expected = { hooks: { PostToolUse: [matcher] } };
+  assert.deepEqual(withHooks("claude", settings, false), expected);
+  assert.deepEqual(withHooks("claude", connected, false), expected);
+});
+
 
 test("setup writes one section and records where things are kept", () => {
   const { ana } = project("setup");
